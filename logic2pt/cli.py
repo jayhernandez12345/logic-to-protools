@@ -10,6 +10,9 @@ from . import __version__
 
 
 def main(argv=None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == "--app":
+        return app_main(argv[1:])
     ap = argparse.ArgumentParser(
         prog="logic-to-protools",
         description="Convert a Logic Pro project (.logicx) into an AAF session plus a tempo-map "
@@ -47,44 +50,58 @@ def main(argv=None) -> int:
     except ImportError:
         print("The 'pyaaf2' package is needed: python3 -m pip install pyaaf2", file=sys.stderr)
         return 2
-    from .aafwriter import write_aaf
-    from .midiwriter import write_tempo_midi
-    from .report import build_report
-    from .session import build_layout, safe_name, write_media
+    from .convert import convert
 
-    out = os.path.abspath(args.output or "%s (Pro Tools)" % safe_name(project.name))
-    if os.path.abspath(out).startswith(src + os.sep):
-        ap.error("the output folder must not be inside the Logic project")
-    media_dir = os.path.join(out, "Audio Files")
-    os.makedirs(media_dir, exist_ok=True)
+    def show(stage, done, total, message):
+        if stage == "audio" and message:
+            print("  [%d/%d] %s" % (done + 1, total, message))
+        elif stage != "audio":
+            print(message)
 
-    print("Reading %s" % project.name)
-    layout = build_layout(project, media_dir)
-    print("Writing %d mono audio file(s)..." % len(layout.media))
-    problems = write_media(layout)
-
-    base = safe_name(project.name)
-    aaf_name = base + ".aaf"
-    midi_name = base + " tempo map.mid"
-    print("Writing %s" % aaf_name)
-    stats = write_aaf(os.path.join(out, aaf_name), project, layout, embed=args.embed)
-    write_tempo_midi(os.path.join(out, midi_name), project)
-    if args.embed:
-        for m in layout.media.values():
-            if m.out_path and os.path.exists(m.out_path):
-                os.remove(m.out_path)
-        try:
-            os.rmdir(media_dir)
-        except OSError:
-            pass
-
-    report = build_report(project, layout, stats, problems, aaf_name, midi_name, args.embed)
-    with open(os.path.join(out, "conversion report.txt"), "w", encoding="utf-8") as fh:
-        fh.write(report)
+    try:
+        result = convert(src, out=args.output, parent=os.getcwd(), alternative=args.alternative,
+                         audio_dirs=args.audio_dir, fps=args.fps, embed=args.embed, progress=show)
+    except (LogicFormatError, ValueError, OSError) as e:
+        print("Conversion failed: %s" % e, file=sys.stderr)
+        return 2
     print()
-    print(report)
-    print("Done: %s" % out)
+    print(result["report_text"])
+    print("Done: %s" % result["folder"])
     return 0
+
+
+def app_main(argv) -> int:
+    """Machine-readable mode for the Mac app: JSON lines on stdout.
+
+    usage: python3 -m logic2pt --app PROJECT [OUTPUT_PARENT_FOLDER]
+    """
+    import json
+    import traceback
+
+    def emit(obj):
+        sys.stdout.write(json.dumps(obj) + "\n")
+        sys.stdout.flush()
+
+    if not argv:
+        emit({"event": "error", "message": "No Logic song was given."})
+        return 2
+    src = argv[0]
+    parent = argv[1] if len(argv) > 1 else os.path.dirname(os.path.abspath(src.rstrip("/")))
+    try:
+        import aaf2  # noqa: F401
+        from .convert import convert
+        if not (os.path.isdir(src) and src.rstrip("/").endswith(".logicx")):
+            raise ValueError("That isn't a Logic Pro song (.logicx).")
+        result = convert(src, parent=parent,
+                         progress=lambda st, d, t, m: emit({"event": "progress", "stage": st,
+                                                             "done": d, "total": t, "message": m}))
+        result.pop("report_text", None)
+        emit({"event": "done", "result": result})
+        return 0
+    except Exception as e:  # report everything to the app in plain words
+        emit({"event": "error", "message": str(e) or e.__class__.__name__,
+              "details": traceback.format_exc()})
+        return 1
 
 
 def _print_info(p) -> None:

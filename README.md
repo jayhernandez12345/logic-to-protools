@@ -10,6 +10,19 @@ It reads the Logic project file directly. **Logic Pro does not need to be instal
 
 > Status: early (v0.1). It's tested on Logic Pro 12.4 projects (including older projects saved by earlier versions) and on Apple's demo songs. The Pro Tools side still needs real-world testing. Please open an issue with what you see.
 
+## The easy way: the Mac app
+
+**Logic to Pro Tools.app** has big buttons and step-by-step help:
+drag your Logic song onto the window, wait for the green tick, then follow the steps it shows for Pro Tools.
+
+<p align="center"><img src="docs/app-start.png" width="420" alt="The app's start screen"> <img src="docs/app-done.png" width="420" alt="The app after converting a song"></p>
+
+**[Read the simple guide →](docs/HOW_TO_USE.md)** (installing, converting, opening in Pro Tools, and what to do if something goes wrong).
+
+The app needs macOS 13 or newer. It uses Apple's free Command Line Tools; if they're missing, the app offers to install them.
+
+To build the app yourself: `python3 -m pip install pyaaf2`, then `./app/build.sh`. The app and a zip of it appear in `dist/`.
+
 ## What carries over
 
 | Carried over | Not carried over (redo in Pro Tools) |
@@ -23,7 +36,9 @@ It reads the Logic project file directly. **Logic Pro does not need to be instal
 
 Stereo Logic tracks arrive in Pro Tools as **two mono tracks** (`name L` panned hard left, `name R` panned hard right). This is how Logic's own AAF export does it, and it's the layout Pro Tools imports most reliably. On stereo tracks, Logic's pan knob is a balance control, so it is folded into the level of each side.
 
-## Install
+## Command line
+
+### Install
 
 You need Python 3.8 or newer (macOS: `python3` comes with the Xcode command-line tools, or get it from python.org).
 
@@ -37,7 +52,7 @@ That installs the `logic-to-protools` command and its one dependency, [pyaaf2](h
 
 Without installing, you can also run it from the folder: `python3 -m pip install pyaaf2` once, then `./logic-to-protools "My Song.logicx"`.
 
-## Use
+### Use
 
 ```bash
 logic-to-protools "/path/to/My Song.logicx"

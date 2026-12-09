@@ -234,7 +234,8 @@ def build_layout(project: Project, media_dir: str) -> Layout:
     return Layout(tracks, media, length, tc_start, offset, skipped)
 
 
-def write_media(layout: Layout, log: Callable[[str], None] = print) -> List[str]:
+def write_media(layout: Layout, log: Callable[[str], None] = print,
+                progress: Optional[Callable[[int, int, str], None]] = None) -> List[str]:
     """Write the mono WAV files. Returns a list of problems."""
     from . import audio
 
@@ -245,6 +246,8 @@ def write_media(layout: Layout, log: Callable[[str], None] = print) -> List[str]
     tmp_dir = None
     for i, (src, chans) in enumerate(sorted(by_source.items()), 1):
         log("  [%d/%d] %s" % (i, len(by_source), os.path.basename(src)))
+        if progress:
+            progress(i - 1, len(by_source), os.path.basename(src))
         read_from = src
         try:
             info = audio.probe(src)
@@ -276,6 +279,8 @@ def write_media(layout: Layout, log: Callable[[str], None] = print) -> List[str]
             m.frames, m.sample_rate, m.bits, m.is_float = info.frames, info.sample_rate, info.bits, info.is_float
         if read_from != src:
             os.remove(read_from)
+    if progress:
+        progress(len(by_source), len(by_source), "")
     if tmp_dir:
         try:
             os.rmdir(tmp_dir)

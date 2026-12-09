@@ -5,3 +5,4 @@ build/
 dist/
 *(Pro Tools)/
 .DS_Store
+dist/
